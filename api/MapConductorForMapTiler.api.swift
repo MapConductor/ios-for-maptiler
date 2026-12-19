@@ -11,7 +11,7 @@ import UIKit
 import _Concurrency
 import _StringProcessing
 import _SwiftConcurrencyShims
-public protocol MapTilerMapDesignTypeProtocol : MapConductorCore::MapDesignTypeProtocol where Self.Identifier == Swift::String {
+public protocol MapTilerMapDesignTypeProtocol : MapConductorFoundation::MapDesignTypeProtocol where Self.Identifier == Swift::String {
   var styleId: Swift::String { get }
   var styleURL: Swift::String? { get }
 }
@@ -25,8 +25,8 @@ public struct MapTilerDesign : MapConductorForMapTiler::MapTilerMapDesignTypePro
   public let id: Swift::String
   public let styleId: Swift::String
   public let styleURL: Swift::String?
-  public let attributionRules: [MapConductorCore::AttributionRule]
-  public init(id: Swift::String, styleId: Swift::String, styleURL: Swift::String? = nil, attributionRules: [MapConductorCore::AttributionRule] = [])
+  public let attributionRules: [MapConductorFoundation::AttributionRule]
+  public init(id: Swift::String, styleId: Swift::String, styleURL: Swift::String? = nil, attributionRules: [MapConductorFoundation::AttributionRule] = [])
   public func getValue() -> Swift::String
   public static let None: MapConductorForMapTiler::MapTilerDesign
   public static let Streets: MapConductorForMapTiler::MapTilerDesign
@@ -55,7 +55,7 @@ public struct MapTilerDesign : MapConductorForMapTiler::MapTilerMapDesignTypePro
   }
 }
 @_Concurrency::MainActor @preconcurrency public struct MapTilerMapView : SwiftUICore::View {
-  @_Concurrency::MainActor @preconcurrency public init(state: MapConductorForMapTiler::MapTilerViewState, apiKey: Swift::String? = nil, cameraRestriction: MapConductorCore::CameraRestriction? = nil, onMapLoaded: MapConductorCore::OnMapLoadedHandler<MapConductorForMapTiler::MapTilerViewState>? = nil, onMapClick: MapConductorCore::OnMapEventHandler? = nil, onMapLongClick: MapConductorCore::OnMapEventHandler? = nil, onCameraMoveStart: MapConductorCore::OnCameraMoveHandler? = nil, onCameraMove: MapConductorCore::OnCameraMoveHandler? = nil, onCameraMoveEnd: MapConductorCore::OnCameraMoveHandler? = nil, sdkInitialize: (() -> Swift::Void)? = nil, style: (any MapConductorCore::MapViewStyle)? = nil, onStyleDiagnostics: (([Swift::String]) -> Swift::Void)? = nil, @MapConductorCore::MapViewContentBuilder content: @escaping () -> MapConductorCore::MapViewContent = { MapViewContent() })
+  @_Concurrency::MainActor @preconcurrency public init(state: MapConductorForMapTiler::MapTilerViewState, apiKey: Swift::String? = nil, cameraRestriction: MapConductorFoundation::CameraRestriction? = nil, onMapLoaded: MapConductorFoundation::OnMapLoadedHandler<MapConductorForMapTiler::MapTilerViewState>? = nil, onMapClick: MapConductorFoundation::OnMapEventHandler? = nil, onMapLongClick: MapConductorFoundation::OnMapEventHandler? = nil, onCameraMoveStart: MapConductorFoundation::OnCameraMoveHandler? = nil, onCameraMove: MapConductorFoundation::OnCameraMoveHandler? = nil, onCameraMoveEnd: MapConductorFoundation::OnCameraMoveHandler? = nil, sdkInitialize: (() -> Swift::Void)? = nil, style: (any MapConductorFoundation::MapViewStyle)? = nil, onStyleDiagnostics: (([Swift::String]) -> Swift::Void)? = nil, @MapConductorSwiftUI::MapViewContentBuilder content: @escaping () -> MapConductorSwiftUI::MapViewContent = { MapViewContent() })
   @_Concurrency::MainActor @preconcurrency public var body: some SwiftUICore::View {
     get
   }
@@ -65,7 +65,7 @@ public typealias MapTilerActualMarker = MapLibre::MLNPointFeature
 public typealias MapTilerActualPolyline = MapLibre::MLNPolyline
 public typealias MapTilerActualCircle = MapLibre::MLNPolygon
 public typealias MapTilerActualPolygon = MapLibre::MLNPolygon
-final public class MapTilerViewState : MapConductorCore::MapViewState<MapConductorForMapTiler::MapTilerMapDesignType> {
+final public class MapTilerViewState : MapConductorFoundation::MapViewState<MapConductorForMapTiler::MapTilerMapDesignType> {
   final public var mapViewHolder: MapConductorForMapTiler::MapTilerMapViewHolder? {
     get
   }
@@ -73,16 +73,16 @@ final public class MapTilerViewState : MapConductorCore::MapViewState<MapConduct
     get
     set
   }
-  public init(id: Swift::String, mapDesignType: MapConductorForMapTiler::MapTilerMapDesignType = MapTilerDesign.Streets, cameraPosition: MapConductorCore::MapCameraPosition = .Default, uiSettings: MapConductorCore::MapUISettings = MapUISettings())
-  convenience public init(mapDesignType: MapConductorForMapTiler::MapTilerMapDesignType = MapTilerDesign.Streets, cameraPosition: MapConductorCore::MapCameraPosition = .Default, uiSettings: MapConductorCore::MapUISettings = MapUISettings())
-  override final public func getMapViewHolder() -> MapConductorCore::AnyMapViewHolder?
+  public init(id: Swift::String, mapDesignType: MapConductorForMapTiler::MapTilerMapDesignType = MapTilerDesign.Streets, cameraPosition: MapConductorFoundation::MapCameraPosition = .Default, uiSettings: MapConductorFoundation::MapUISettings = MapUISettings())
+  convenience public init(mapDesignType: MapConductorForMapTiler::MapTilerMapDesignType = MapTilerDesign.Streets, cameraPosition: MapConductorFoundation::MapCameraPosition = .Default, uiSettings: MapConductorFoundation::MapUISettings = MapUISettings())
+  override final public func getMapViewHolder() -> MapConductorFoundation::AnyMapViewHolder?
   @objc deinit
 }
-@_hasMissingDesignatedInitializers final public class MapTilerMapViewHolder : MapConductorCore::MapViewHolderProtocol {
+@_hasMissingDesignatedInitializers final public class MapTilerMapViewHolder : MapConductorFoundation::MapViewHolderProtocol {
   final public let mapView: MapLibre::MLNMapView
   final public let map: MapLibre::MLNMapView
-  final public func toScreenOffset(position: any MapConductorCore::GeoPointProtocol) -> CoreFoundation::CGPoint?
-  final public func fromScreenOffsetSync(offset: CoreFoundation::CGPoint) -> MapConductorCore::GeoPoint?
+  final public func toScreenOffset(position: any MapConductorFoundation::GeoPointProtocol) -> CoreFoundation::CGPoint?
+  final public func fromScreenOffsetSync(offset: CoreFoundation::CGPoint) -> MapConductorFoundation::GeoPoint?
   public typealias ActualMap = MapLibre::MLNMapView
   public typealias ActualMapView = MapLibre::MLNMapView
   @objc deinit
