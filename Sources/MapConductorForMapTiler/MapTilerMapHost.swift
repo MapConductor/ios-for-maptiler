@@ -169,6 +169,7 @@ public final class MapTilerMapHost: MapViewCoordinatorBase<MapTilerViewState>, M
     private var hullPolygonController: MapTilerPolygonController?
     private var binder: MapViewBinder?
     private var infoBubbleCoordinator: InfoBubbleOverlayCoordinator?
+    private var markerAnimationCoordinator: MarkerAnimationOverlayCoordinator?
     private lazy var strategyManager = StrategyMarkerManager<MLNPointFeature, MapTilerMarkerRenderer>(
         makeRenderer: { [weak self] strategy in
             guard let mapView = self?.mapView else { fatalError("mapView unavailable") }
@@ -302,18 +303,10 @@ public final class MapTilerMapHost: MapViewCoordinatorBase<MapTilerViewState>, M
 
         let binder = MapViewBinder()
         self.binder = binder
-        // GroundImage is not a core GroundImageController subclass on MapTiler,
-        // so it stays on its own sync path (below), not the collector.
-        binder.bindOverlays(
-            circles: OverlaySink(circleController),
-            polylines: OverlaySink(polylineController),
-            polygons: OverlaySink(polygonController),
-            rasterLayers: OverlaySink(rasterController)
-        )
         if let loadedStyle {
             applyLoadedStyle(loadedStyle)
         }
-        self.infoBubbleCoordinator = InfoBubbleOverlayCoordinator(
+        let infoBubbleCoordinator = InfoBubbleOverlayCoordinator(
             container: infoBubbleContainer,
             project: { [weak self] point in
                 guard let mapView = self?.mapView else { return nil }
@@ -329,10 +322,11 @@ public final class MapTilerMapHost: MapViewCoordinatorBase<MapTilerViewState>, M
                 return MarkerIconMetrics(size: icon.size, anchor: icon.anchor, infoAnchor: icon.infoAnchor)
             }
         )
+        self.infoBubbleCoordinator = infoBubbleCoordinator
 
         // Screen-space marker animation layer: shares the info-bubble
         // container (inserted below the bubbles) and the map projection.
-        markerController.renderer.animationOverlay = MarkerAnimationOverlayCoordinator(
+        markerAnimationCoordinator = MarkerAnimationOverlayCoordinator(
             container: infoBubbleContainer,
             project: { [weak self] point in
                 guard let mapView = self?.mapView else { return nil }
@@ -340,7 +334,24 @@ public final class MapTilerMapHost: MapViewCoordinatorBase<MapTilerViewState>, M
                 let p = mapView.convert(coordinate, toPointTo: mapView)
                 return (p.x.isFinite && p.y.isFinite) ? p : nil
             },
-            projectionGate: screenProjectionGate(feature: "marker animation overlay")
+            projectionGate: screenProjectionGate(feature: "marker animation overlay"),
+            store: binder.scope.markerAnimations
+        )
+        binder.bindOverlays(
+            markers: OverlaySink(
+                add: { [weak markerController] in markerController?.submit($0) },
+                update: { [weak markerController] in await markerController?.update(state: $0) }
+            ),
+            circles: OverlaySink(circleController),
+            polylines: OverlaySink(polylineController),
+            polygons: OverlaySink(polygonController),
+            groundImages: OverlaySink(
+                add: { [weak groundImageController] in groundImageController?.submit($0) },
+                update: { [weak groundImageController] in groundImageController?.update(state: $0) }
+            ),
+            rasterLayers: OverlaySink(rasterController),
+            infoBubbles: infoBubbleCoordinator,
+            markerAnimations: { [weak markerController] in markerController?.renderer.animationOverlay = $0 }
         )
     }
 
@@ -361,8 +372,12 @@ public final class MapTilerMapHost: MapViewCoordinatorBase<MapTilerViewState>, M
         // 登録した capability を取り下げる。レジストリの持ち主は state で、ビューより長生きするため、
         // ここで外さないと破棄済みのコントローラを掴んだまま残る。
         state.serviceRegistry.removeProviderRegistrations()
-        markerController?.renderer.animationOverlay?.unbind()
-        markerController?.renderer.animationOverlay = nil
+        // Finishes the running marker animations and takes the bubbles off.
+        binder?.unbindOverlays()
+        binder = nil
+        markerAnimationCoordinator?.unbind()
+        markerAnimationCoordinator = nil
+        infoBubbleCoordinator = nil
         // 登録済みオーバーレイコントローラ（拡張モジュール含む）を破棄する。
         controller?.destroy()
         state.setController(nil)
@@ -382,10 +397,6 @@ public final class MapTilerMapHost: MapViewCoordinatorBase<MapTilerViewState>, M
         polygonController = nil
         hullPolygonController?.unbind()
         hullPolygonController = nil
-        binder?.unbindOverlays()
-        binder = nil
-        infoBubbleCoordinator?.unbind()
-        infoBubbleCoordinator = nil
         strategyManager.clear()
         isStyleLoaded = false
         loadedStyle = nil
@@ -396,14 +407,12 @@ public final class MapTilerMapHost: MapViewCoordinatorBase<MapTilerViewState>, M
             polylineController?.setCurrentCameraPosition(currentCameraPosition(from: mapView))
             circleController?.setCurrentCameraPosition(currentCameraPosition(from: mapView))
         }
-        infoBubbleCoordinator?.syncInfoBubbles(content.infoBubbles)
-        markerController?.tilingOptions = content.markerTilingOptions
-        let hostContent = binder?.apply(content)
-        markerController?.syncMarkers(hostContent?.markers ?? content.markers)
-        groundImageController?.syncGroundImages(content.groundImages)
+        binder?.apply(content)
+        markerController?.tilingOptions = binder?.scope.markerTilingOptions ?? .Default
+        markerController?.refreshTilesIfServerMoved()
         polygonController?.tiler?.refreshIfServerMoved()
-        if polylineController?.tiler?.setOptions(content.polylineTilingOptions) == true { binder?.scope.polylineCollector.flush() }
-        if circleController?.tiler?.setOptions(content.circleTilingOptions) == true { binder?.scope.circleCollector.flush() }
+        if polylineController?.tiler?.setOptions(binder?.scope.polylineTilingOptions ?? .Default) == true { binder?.scope.polylineCollector.flush() }
+        if circleController?.tiler?.setOptions(binder?.scope.circleTilingOptions ?? .Default) == true { binder?.scope.circleCollector.flush() }
         polylineController?.tiler?.refreshIfServerMoved()
         circleController?.tiler?.refreshIfServerMoved()
         for handler in content.polygonSyncHandlers {
